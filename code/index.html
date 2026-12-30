@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Winter Bird Atlas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=Spectral+SC:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script>
+    window.FW_PALETTE = {
+      seq: ["#d3dde0", "#b4c7ce", "#8eabbd", "#5f88a6", "#3d6889", "#284c6b", "#1b334a"],
+      zero: "#d6cbb3",
+      divLow: ["#6e2618", "#a4432c", "#cf8a6f"],
+      divHigh: ["#8eabbd", "#3d6889", "#1b334a"],
+    };
+  </script>
+</head>
+<body>
+<div class="fg-page is-loading" id="app">
+
+  <header class="masthead">
+    <div class="kicker">Project FeederWatch, winters 1988&ndash;89 to 2023&ndash;24</div>
+    <h1>Winter Bird Atlas</h1>
+    <p class="dek">A guide to where feeder birds were reported across the US (Lower 48 States), winter by winter from 1988–89 to 2023–24.</p>
+  </header>
+
+  <nav class="index-line" aria-label="Filters">
+    <div class="field">
+      <label for="species-input">Species</label>
+      <div class="combo">
+        <input id="species-input" type="text" role="combobox" aria-expanded="false" aria-controls="species-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search species…">
+        <ul class="combo-list" id="species-list" role="listbox" hidden></ul>
+      </div>
+    </div>
+    <div class="field">
+      <span class="label">Winters</span>
+      <div class="inline">
+        <select id="year-from" aria-label="From winter"></select>
+        <span>to</span>
+        <select id="year-to" aria-label="To winter"></select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="region">Region</label>
+      <select id="region">
+        <option value="all">US (Lower 48 States)</option>
+        <option value="northeast">Northeast</option>
+        <option value="southeast">Southeast</option>
+        <option value="midwest">Midwest</option>
+        <option value="plains">Great Plains</option>
+        <option value="mountain">Mountain West</option>
+        <option value="pacific">Pacific Coast</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="min-n">Min. checklists</label>
+      <select id="min-n">
+        <option value="5">5</option>
+        <option value="10" selected>10</option>
+        <option value="25">25</option>
+        <option value="50">50</option>
+      </select>
+    </div>
+  </nav>
+
+  <main class="spread">
+    <section class="plate-page loading" aria-label="Species account">
+      <figure class="plate">
+        <div class="plate-frame">
+          <img id="fg-plate-img" alt="" hidden>
+          <div class="plate-blank" id="fg-plate-blank" hidden>
+            <span>Plate wanting</span>
+            <small>No Audubon plate is paired with this species.</small>
+          </div>
+        </div>
+        <figcaption id="fg-plate-cap"></figcaption>
+      </figure>
+
+      <h2 class="species-name" id="fg-name"></h2>
+      <div class="species-sci" id="fg-sci"></div>
+      <p class="account" id="fg-account"></p>
+
+      <dl class="marginalia">
+        <div>
+          <dt>Observation rate</dt>
+          <dd class="big" id="kpi-rate">–</dd>
+          <dd class="note" id="kpi-rate-s"></dd>
+        </div>
+        <div>
+          <dt id="kpi-trend-k">Trend</dt>
+          <dd class="big" id="kpi-trend">–</dd>
+          <dd class="note" id="kpi-trend-s"></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="figures-page" aria-label="Figures">
+      <figure class="fig">
+        <div class="fig-head">
+          <div>
+            <div class="fig-no">Fig. 1</div>
+            <h3 id="map-title">Range</h3>
+            <div class="fig-sub" id="map-sub"></div>
+          </div>
+          <div class="toolbar">
+            <div class="segmented" id="metric" role="group" aria-label="Map shows">
+              <button type="button" data-v="rate" aria-pressed="true">Observation rate</button>
+              <button type="button" data-v="trend" aria-pressed="false">Trend</button>
+            </div>
+            <button class="icon-btn" id="play" type="button" aria-pressed="false" title="Animate winter by winter">▶ Play</button>
+          </div>
+        </div>
+        <div class="map-wrap loading">
+          <svg id="map" viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of grid cells"></svg>
+        </div>
+        <div class="map-legend">
+          <div id="legend"></div>
+          <div class="map-hint">Hover over a cell for details. Click the cell to add its line to the &ldquo;Observation rate by winter&rdquo; graph.</div>
+        </div>
+      </figure>
+
+      <div class="fig-row">
+        <figure class="fig">
+          <div class="fig-head">
+            <div>
+              <div class="fig-no">Fig. 2</div>
+              <h3 id="trend-title">Observation rate by winter</h3>
+              <div class="fig-sub">Share of checklists reporting the species.</div>
+            </div>
+            <button class="icon-btn" id="trend-table-btn" type="button" aria-pressed="false">Table</button>
+          </div>
+          <div class="legend-inline" id="trend-legend"></div>
+          <div class="chart loading" id="trend-chart"></div>
+          <div class="table-wrap" id="trend-table" hidden></div>
+        </figure>
+
+        <figure class="fig">
+          <div class="fig-head">
+            <div>
+              <div class="fig-no">Fig. 3</div>
+              <h3 id="temp-title">Winter temperature anomaly</h3>
+              <div class="fig-sub">How much warmer (red) or colder (blue) each winter was than the 1991–2020 average, for the area shown.</div>
+            </div>
+          </div>
+          <div class="chart loading" id="temp-chart"></div>
+        </figure>
+      </div>
+
+      <figure class="fig">
+        <div class="fig-head">
+          <div>
+            <div class="fig-no">Fig. 5</div>
+            <h3 id="anomaly-title">Unusual winters: birds vs. temperature</h3>
+            <div class="fig-sub">Each dot is one grid cell in one winter: how far its observation rate was above or below that cell's usual rate, against how much warmer or colder than normal the winter was.</div>
+          </div>
+        </div>
+        <div class="legend-inline" id="anomaly-legend"></div>
+        <div class="chart loading" id="anomaly-chart"></div>
+        <p class="fig-note" id="anomaly-note"></p>
+      </figure>
+    </section>
+  </main>
+
+  <section class="decades loading" aria-labelledby="decades-title">
+    <div class="fig-head">
+      <div>
+        <div class="fig-no">Fig. 4</div>
+        <h3 id="decades-title">Range by decade</h3>
+        <div class="fig-sub" id="decades-sub">Observation rate in each decade of winters, on the same scale as Fig. 1.</div>
+      </div>
+    </div>
+    <div class="decade-grid" id="decade-grid"></div>
+  </section>
+
+  <details class="notes">
+    <summary>Notes on the data</summary>
+    <ul>
+      <li><b>Grid:</b> FeederWatch sites are pooled into 1° cells (~100 km), aligned to the Berkeley Earth temperature grid. Observation rate = checklists reporting the species ÷ all checklists in the cell, so it accounts for how often sites were watched.</li>
+      <li><b>Coverage:</b> US (Lower 48 States) only, plus DC. Feeders in Canada, Alaska and Hawaii are excluded site by site, so cells along the border hold only US sites.</li>
+      <li><b>Regions</b> are groups of states; each cell belongs to the region of the state most of its feeders are in. The summary figures and charts pool every cell in the selected region.</li>
+      <li><b>Winters:</b> each point is one FeederWatch season, November to April (a few counts fall in October or May). "2009–10" means November 2009 to April 2010. The temperature for that winter is the average anomaly of December 2009, January 2010 and February 2010.</li>
+      <li><b>Lone reports are ignored:</b> a species counts in a cell only if it was reported there in at least 2 different winters. One-off reports far outside a species' range are usually misidentifications; this removes 0.06% of all reports.</li>
+      <li><b>Trend</b> is a checklist-weighted linear regression of each winter's observation rate, in percentage points per decade, over the selected winters (needs ≥5 qualifying winters).</li>
+      <li><b>Unusual winters (Fig. 5)</b> follow the method in <code>David/robustness_experiments.py</code>. For each cell, the usual rate is its average observation rate over the selected winters with enough checklists. Each winter's difference from that is compared with the winter temperature anomaly using a Pearson correlation (r) and a straight-line fit. Only cells where the species was reported and that have at least 2 such winters are included. Winters with no reports count as 0%.</li>
+      <li><b>Caveats:</b> participation grew roughly 5× between 1988–89 and 2023–24. Cells with few checklists are noisy, so raise "Min. checklists" for a cleaner picture.</li>
+    </ul>
+  </details>
+
+  <footer class="colophon">
+    Bird counts: Project FeederWatch (Cornell Lab of Ornithology &amp; Birds Canada). Temperature: Berkeley Earth.
+    Bird illustrations (plates): John James Audubon, <i>The Birds of America</i> (1827–38), engraved by Robert Havell; public domain, via Wikimedia Commons.
+  </footer>
+</div>
+<div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/fieldguide.js"></script>
+</body>
+</html>
